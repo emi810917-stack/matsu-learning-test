@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>馬祖話語詞辨識實驗系統</title>
+  <style>
+    body { font-family: "Noto Sans TC", Arial, sans-serif; background: #f5f7fb; margin: 0; padding: 0; color: #222; }
+    .container { max-width: 900px; margin: 30px auto; background: #fff; border-radius: 16px; box-shadow: 0 8px 24px rgba(0,0,0,0.08); padding: 32px; }
+    h1,h2,h3 { margin-top: 0; }
+    .hidden { display: none; }
+    .btn { background: #2563eb; color: white; border: none; padding: 12px 20px; border-radius: 10px; cursor: pointer; font-size: 16px; margin-top: 12px; margin-right: 8px; }
+    .btn:disabled { background: #94a3b8; cursor: not-allowed; }
+    .card { border: 1px solid #e5e7eb; border-radius: 12px; padding: 20px; margin-top: 16px; background: #fafafa; }
+    label { display: block; margin: 10px 0 6px; font-weight: 600; }
+    input[type="text"], select { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 15px; box-sizing: border-box; }
+    input[type="radio"], input[type="checkbox"] { width: auto; margin: 0; padding: 0; border: none; vertical-align: middle; }
+    .options label { font-weight: normal; display: flex; align-items: center; margin: 8px 0; padding: 10px 12px; border: 1px solid #ddd; border-radius: 10px; background: white; cursor: pointer; gap: 8px; }
+    .consent-label { display: flex; align-items: center; gap: 8px; font-weight: 600; margin-top: 12px; }
+    .consent-label input { width: auto; margin: 0; }
+
+    .stimulus-img { width: 320px; max-width: 100%; border-radius: 12px; border: 1px solid #ddd; margin: 16px 0; }
+    .center { text-align: center; }
+    .small { color: #64748b; font-size: 14px; }
+    .result-box { background: #eff6ff; border: 1px solid #bfdbfe; padding: 18px; border-radius: 12px; margin-top: 16px; line-height: 1.8; }
+    .tag { display: inline-block; background: #dbeafe; color: #1d4ed8; padding: 4px 10px; border-radius: 999px; font-size: 14px; margin-left: 8px; }
+    code.inline { background: #f1f5f9; padding: 2px 6px; border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>馬祖話語詞辨識實驗系統</h1>
+    <p class="small">本系統含：基本資料、前測、隨機分組、學習階段、後測、結果統計與 Google 試算表自動上傳。</p>
+
+    <section id="page-intro">
+      <div class="card">
+        <h2>研究說明</h2>
+        <p>歡迎參與本研究，本研究將比較「圖片與語音同步呈現」與「圖片先出現、語音延遲播放」兩種方式，對馬祖話生活語詞辨識的影響，整體時間約 5 分鐘。</p>
+        <ul>
+          <li>請配戴耳機，並在安靜環境中進行。</li>
+          <li>請依照指示完成所有流程。</li>
+          <li>流程中所有音襠皆只自動撥放一次，請仔細聆聽。</li>
+          <li>如需中斷實驗流程並重新開始，請按 F5。</li>
+        </ul>
+        <button class="btn" onclick="goToPage('page-profile')">開始</button>
+      </div>
+    </section>
+
+    <section id="page-profile" class="hidden">
+      <div class="card">
+        <h2>基本資料</h2>
+        <label for="participantId">受試者代號</label>
+        <input type="text" id="participantId" placeholder="例如：P001" />
+
+        <label for="learned">是否曾正式學過馬祖話？</label>
+        <select id="learned">
+          <option value="">請選擇</option>
+          <option value="否">否</option>
+          <option value="是">是</option>
+        </select>
+
+        <label for="minnan">是否懂得或會說其他閩語系語言？</label>
+        <select id="minnan">
+          <option value="">請選擇</option>
+          <option value="否">否</option>
+          <option value="閩南語(台灣話、潮州話)">閩南語(台灣話、潮州話)</option>
+          <option value="莆仙語(烏坵話)">莆仙語(烏坵話)</option>
+          <option value="瓊語(海南話)">瓊語(海南話)</option>
+          <option value="雷州/閩北/閩中/邵將等其他閩語">雷州/閩北/閩中/邵將等其他閩語</option>
+        </select>
+
+        <label class="consent-label"><input type="checkbox" id="consent" /> 我已了解研究內容並同意參與。</label>
+        <button class="btn" onclick="startPretest()">進入前測</button>
+      </div>
+    </section>
+
+    <section id="page-test" class="hidden">
+      <div class="card">
+        <h2 id="test-title">前測</h2>
+        <p id="test-progress"></p>
+        <div id="test-content"></div>
+        <button class="btn" id="next-question-btn" onclick="nextQuestion()" disabled>下一題</button>
+      </div>
+    </section>
+
+    <section id="page-learning" class="hidden">
+      <div class="card center">
+        <h2>學習階段 <span class="tag" id="group-tag"></span></h2>
+        <p id="learning-progress"></p>
+        <img id="learning-image" class="stimulus-img hidden" src="" alt="學習圖片" />
+        <div><audio id="learning-audio" class="hidden"></audio></div>
+        <p id="learning-status"></p>
+        <button class="btn hidden" id="learning-next-btn" onclick="nextLearningItem()">下一個語詞</button>
+      </div>
+    </section>
+
+    <section id="page-result" class="hidden">
+      <div class="card">
+        <h2>研究結果</h2>
+        <div class="result-box" id="result-box"></div>
+        <button class="btn" onclick="downloadResult()">下載結果(JSON)</button>
+      </div>
+    </section>
+  </div>
+
+<script>
+const learningItems = [
+  { word: "西瓜", image: "images/item1.jpg", audio: "audio/item1.mp3" },
+  { word: "蘋果", image: "images/item2.jpg", audio: "audio/item2.mp3" },
+  { word: "香蕉", image: "images/item3.jpg", audio: "audio/item3.mp3" },
+  { word: "葡萄", image: "images/item4.jpg", audio: "audio/item4.mp3" },
+  { word: "龍眼", image: "images/item5.jpg", audio: "audio/item5.mp3" },
+  { word: "芒果", image: "images/item6.jpg", audio: "audio/item6.mp3" },
+  { word: "鳳梨", image: "images/item7.jpg", audio: "audio/item7.mp3" },
+  { word: "蛇", image: "images/item8.png", audio: "audio/item8.m4a" },
+  { word: "貓", image: "images/item9.png", audio: "audio/item9.m4a" },
+  { word: "青蛙", image: "images/item10.png", audio: "audio/item10.m4a" }
+];
+
+const pretestQuestions = [
+  { prompt: "請聽語音後，試著選出正確的意思。", audio: "audio/item1.mp3", options: ["西瓜", "吸管", "喜歡", "冬瓜"], answer: "西瓜" },
+  { prompt: "請聽語音後，試著選出正確的意思。", audio: "audio/item2.mp3", options: ["水果", "軍人", "蘋果", "冰過"], answer: "蘋果" },
+  { prompt: "請聽語音後，試著選出正確的意思。", audio: "audio/item3.mp3", options: ["八仙果", "香蕉", "油炸", "杯子"], answer: "香蕉" },
+  { prompt: "請聽語音後，試著選出正確的意思。", audio: "audio/item4.mp3", options: ["葡萄", "抓魚", "抓漏", "補課"], answer: "葡萄" },
+  { prompt: "請聽語音後，試著選出正確的意思。", audio: "audio/item5.mp3", options: ["眼睛", "龍眼", "筆硯", "車子"], answer: "龍眼" },
+  { prompt: "請聽語音後，試著選出正確的意思。", audio: "audio/item6.mp3", options: ["蜜棗", "水梨", "芒果", "黃金果"], answer: "芒果" },
+  { prompt: "請聽語音後，試著選出正確的意思。", audio: "audio/item7.mp3", options: ["鳳梨", "水梨", "鳳凰", "別離"], answer: "鳳梨" },
+  { prompt: "請聽語音後，試著選出正確的意思。", audio: "audio/item8.m4a", options: ["老鼠", "蛇", "蓮霧", "番茄"], answer: "蛇" },
+  { prompt: "請聽語音後，試著選出正確的意思。", audio: "audio/item9.m4a", options: ["帽子", "毛豆", "貓咪", "櫻桃"], answer: "貓咪" },
+  { prompt: "請聽語音後，試著選出正確的意思。", audio: "audio/item10.m4a", options: ["青蛙", "青瓜", "黃花", "哈密瓜"], answer: "青蛙" }
+];
+
+const posttestQuestions = JSON.parse(JSON.stringify(pretestQuestions));
+
+const experimentData = {
+  participantId: "", learned: "", minnan: "", group: "",
+  pretest: { startTime: null, endTime: null, totalSeconds: 0, score: 0, answers: [] },
+  posttest: { startTime: null, endTime: null, totalSeconds: 0, score: 0, answers: [] },
+  improvement: 0
+};
+
+let currentStage = "pretest";
+let currentQuestionIndex = 0;
+let currentQuestions = [];
+let questionStartTime = 0;
+let selectedAnswer = null;
+let learningIndex = 0;
+
+function goToPage(pageId) {
+  document.querySelectorAll('section').forEach(sec => sec.classList.add('hidden'));
+  document.getElementById(pageId).classList.remove('hidden');
+}
+
+function startPretest() {
+  const participantId = document.getElementById('participantId').value.trim();
+  const learned = document.getElementById('learned').value;
+  const minnan = document.getElementById('minnan').value;
+  const consent = document.getElementById('consent').checked;
+  if (!participantId || !learned || !minnan || !consent) { alert('請完整填寫基本資料並勾選同意參與。'); return; }
+  experimentData.participantId = participantId;
+  experimentData.learned = learned;
+  experimentData.minnan = minnan;
+  currentStage = 'pretest';
+  currentQuestions = shuffleArray([...pretestQuestions]);
+  currentQuestionIndex = 0;
+  experimentData.pretest.startTime = Date.now();
+  document.getElementById('test-title').textContent = '前測';
+  goToPage('page-test');
+  renderQuestion();
+}
+
+function renderQuestion() {
+  const q = currentQuestions[currentQuestionIndex];
+  selectedAnswer = null;
+  questionStartTime = Date.now();
+  document.getElementById('next-question-btn').disabled = true;
+  document.getElementById('test-progress').textContent = `第 ${currentQuestionIndex + 1} 題 / 共 ${currentQuestions.length} 題`;
+
+  const shuffledOptions = shuffleArray([...q.options]);
+
+  let html = `<p><strong>${q.prompt}</strong></p>`;
+  if (q.audio) html += `<audio id="question-audio" src="${q.audio}"></audio>`;
+  html += `<div class="options">`;
+  shuffledOptions.forEach(opt => {
+    html += `<label><input type="radio" name="answer" value="${opt}" onchange="selectAnswer(this.value)" /> ${opt}</label>`;
+  });
+  html += `</div>`;
+  document.getElementById('test-content').innerHTML = html;
+  const qaudio = document.getElementById('question-audio');
+  if (qaudio) {
+    qaudio.controls = false;
+    qaudio.currentTime = 0;
+    setTimeout(() => {
+      qaudio.play().catch((err) => {
+        console.log('前後測音檔播放失敗：', err);
+      });
+    }, 200);
+  }
+}
+
+function selectAnswer(value) {
+  selectedAnswer = value;
+  document.getElementById('next-question-btn').disabled = false;
+}
+
+function nextQuestion() {
+  const q = currentQuestions[currentQuestionIndex];
+  const timeSpent = Math.round((Date.now() - questionStartTime) / 1000);
+  const isCorrect = selectedAnswer === q.answer;
+  const target = currentStage === 'pretest' ? experimentData.pretest : experimentData.posttest;
+  target.answers.push({ question: q.prompt, selectedAnswer, correctAnswer: q.answer, isCorrect, seconds: timeSpent });
+  if (isCorrect) target.score += 1;
+  currentQuestionIndex += 1;
+  if (currentQuestionIndex < currentQuestions.length) { renderQuestion(); return; }
+
+  if (currentStage === 'pretest') {
+    experimentData.pretest.endTime = Date.now();
+    experimentData.pretest.totalSeconds = Math.round((experimentData.pretest.endTime - experimentData.pretest.startTime) / 1000);
+    if (experimentData.pretest.score > 7) { showExcludedResult(); return; }
+    assignGroup();
+    startLearning();
+  } else {
+    experimentData.posttest.endTime = Date.now();
+    experimentData.posttest.totalSeconds = Math.round((experimentData.posttest.endTime - experimentData.posttest.startTime) / 1000);
+    experimentData.improvement = experimentData.posttest.score - experimentData.pretest.score;
+    showFinalResult();
+  }
+}
+
+function assignGroup() { experimentData.group = Math.random() < 0.5 ? '同步組' : '延遲組'; }
+
+function startLearning() {
+  learningIndex = 0;
+  document.getElementById('group-tag').textContent = experimentData.group;
+  goToPage('page-learning');
+  renderLearningItem();
+}
+
+function renderLearningItem() {
+  const item = learningItems[learningIndex];
+  const img = document.getElementById('learning-image');
+  const audio = document.getElementById('learning-audio');
+  const status = document.getElementById('learning-status');
+  const nextBtn = document.getElementById('learning-next-btn');
+  document.getElementById('learning-progress').textContent = `第 ${learningIndex + 1} 個語詞 / 共 ${learningItems.length} 個`;
+  nextBtn.classList.add('hidden'); img.classList.add('hidden'); audio.classList.add('hidden'); status.textContent = '';
+  img.src = item.image; audio.src = item.audio;
+  if (experimentData.group === '同步組') {
+    img.classList.remove('hidden'); status.textContent = '圖片與語音同步呈現中...';
+    setTimeout(() => { audio.play().catch(() => {}); }, 300);
+    audio.onended = () => { status.textContent = '本語詞播放完成。'; nextBtn.classList.remove('hidden'); };
+  } else {
+    img.classList.remove('hidden'); status.textContent = '圖片先呈現，3 秒後播放語音...';
+    setTimeout(() => {
+      audio.play().catch(() => {}); status.textContent = '語音播放中...';
+      audio.onended = () => { status.textContent = '本語詞播放完成。'; nextBtn.classList.remove('hidden'); };
+    }, 3000);
+  }
+}
+
+function nextLearningItem() {
+  learningIndex += 1;
+  if (learningIndex < learningItems.length) renderLearningItem();
+  else startPosttest();
+}
+
+function startPosttest() {
+  currentStage = 'posttest';
+  currentQuestions = shuffleArray([...posttestQuestions]);
+  currentQuestionIndex = 0;
+  experimentData.posttest.startTime = Date.now();
+  document.getElementById('test-title').textContent = '後測';
+  goToPage('page-test');
+  renderQuestion();
+}
+
+function showExcludedResult() {
+  goToPage('page-result');
+  document.getElementById('result-box').innerHTML = `<strong>前測結果：</strong> ${experimentData.pretest.score} 題正確<br>由於前測答對超過 7 題，表示可能已有相關學習經驗，因此本次資料不納入正式研究分析。`;
+}
+
+function showFinalResult() {
+  goToPage('page-result');
+  document.getElementById('result-box').innerHTML = `
+    <strong>受試者代號：</strong> ${experimentData.participantId}<br>
+    <strong>是否曾正式學過馬祖話：</strong> ${experimentData.learned}<br>
+    <strong>是否懂得或會說其他閩語系語言：</strong> ${experimentData.minnan}<br>
+    <strong>分組結果：</strong> ${experimentData.group}<br>
+    <strong>前測分數：</strong> ${experimentData.pretest.score} 題<br>
+    <strong>前測時間：</strong> ${experimentData.pretest.totalSeconds} 秒<br>
+    <strong>後測分數：</strong> ${experimentData.posttest.score} 題<br>
+    <strong>後測時間：</strong> ${experimentData.posttest.totalSeconds} 秒<br>
+    <strong>進步題數：</strong> ${experimentData.improvement} 題<br>
+    <strong>資料上傳狀態：</strong> <span id="upload-status">上傳中...</span>
+  `;
+  uploadToGoogleSheet();
+}
+
+async function uploadToGoogleSheet() {
+  const statusEl = document.getElementById('upload-status');
+  const scriptURL = 'https://script.google.com/macros/s/AKfycbxiKEEoJoMa6kXeJzGGNNJYv2eMDayAM-inxZTfLkEBm2Tydvl7XFsLwyDACrl5riWQ/exec';
+  try {
+    const payload = {
+      participantId: experimentData.participantId,
+      learned: experimentData.learned,
+      minnan: experimentData.minnan,
+      group: experimentData.group,
+      pretestScore: experimentData.pretest.score,
+      pretestTime: experimentData.pretest.totalSeconds,
+      posttestScore: experimentData.posttest.score,
+      posttestTime: experimentData.posttest.totalSeconds,
+      improvement: experimentData.improvement,
+      pretestAnswers: JSON.stringify(experimentData.pretest.answers),
+      posttestAnswers: JSON.stringify(experimentData.posttest.answers),
+      submittedAt: new Date().toLocaleString('zh-TW', { hour12: false })
+    };
+    const response = await fetch(scriptURL, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' }
+    });
+    const text = await response.text();
+    console.log('伺服器回傳內容：', text);
+    let result;
+    try { result = JSON.parse(text); } catch (e) { throw new Error('後端回傳的不是 JSON：' + text); }
+    if (result.result === 'success') statusEl.textContent = '已成功上傳至 Google 試算表';
+    else statusEl.textContent = '上傳失敗：' + text;
+  } catch (error) {
+    console.error('上傳錯誤：', error);
+    statusEl.textContent = '上傳失敗：' + error.message;
+  }
+}
+
+function downloadResult() {
+  const blob = new Blob([JSON.stringify(experimentData, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${experimentData.participantId || 'result'}_experiment_data.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function shuffleArray(array) {
+  for (let i = array.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [array[i], array[j]] = [array[j], array[i]];
+  }
+  return array;
+}
+</script>
+</body>
+</html>
